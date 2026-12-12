@@ -1,0 +1,33 @@
+name: macOS checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: macos-15
+    env:
+      MACOSX_DEPLOYMENT_TARGET: '14.0'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify host and validate scripts and metadata
+        run: |
+          test "$(uname -m)" = arm64
+          bash -n build.sh scripts/build-app.sh scripts/fetch-sparkle.sh scripts/package-release.sh
+          plutil -lint Info.plist
+          python3 -I scripts/version.py --release
+          xcrun swift scripts/update-key.swift self-test
+      - name: Build and verify application bundle
+        run: bash scripts/build-app.sh debug
